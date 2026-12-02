@@ -5,7 +5,7 @@
    - Keeps a small offline copy of the app so it still opens on weak venue Wi-Fi */
 'use strict';
 
-const CACHE = 'findme-v7';
+const CACHE = 'findme-v10';
 const STATE = 'findme-state'; // small flags shared with the page (never deleted on update)
 const SHELL = ['/', '/index.html', '/styles.css', '/app.js', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/badge-96.png'];
 const DEFAULT_MSG = 'Please proceed to the holding area on the right. Please find the staff to assist you.';

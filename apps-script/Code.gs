@@ -121,13 +121,17 @@ function setup() {
   if (sh) {
     var last = sh.getLastRow(), lastCol = Math.max(sh.getLastColumn(), 1);
     if (last > 1) {
-      // Map old columns to new ones by header text, so upgrades keep every registration.
-      var oldHeaders = sh.getRange(1, 1, 1, lastCol).getValues()[0].map(function (h) { return String(h).trim(); });
-      var fromCol = HEADERS.map(function (h) { return oldHeaders.indexOf(h); });
-      sh.getRange(2, 1, last - 1, lastCol).getValues().forEach(function (src) {
-        var row = fromCol.map(function (k) { return k >= 0 ? src[k] : ''; });
-        if (row[0]) old[row[0]] = row;
-        if (row[C.NAME_CELL - 1]) oldNameCells[String(row[C.NAME_CELL - 1])] = true;
+      // Carry every registration over to the current column layout, value by value.
+      // Works for rows saved by an older script, by this script, or a mix of both
+      // (e.g. this script was published before Setup was re-run).
+      var readCols = Math.max(lastCol, NCOLS);
+      sh.getRange(2, 1, last - 1, readCols).getValues().forEach(function (src) {
+        var row = recoverRow_(src);
+        if (!row[0]) return;
+        old[row[0]] = row;
+        [src[16], src[20]].forEach(function (v) {   // name cells (old col 17 / new col 21)
+          if (isA1_(v)) oldNameCells[String(v).trim()] = true;
+        });
       });
     }
   }
@@ -159,7 +163,8 @@ function setup() {
     var above = a1_(s.r, s.c + 1);
     var v = String(values[s.r - 1][s.c] || '').trim();
     if (seatCells[above]) return;
-    if (!v || oldNameCells[above]) s.nameCell = above;
+    var mine = old[s.seat] && String(old[s.seat][C.NAME - 1] || '').trim();
+    if (!v || oldNameCells[above] || (mine && v === mine)) s.nameCell = above;
   });
   if (!seats.length) { ui.alert('Find Me', 'No seat labels (like A1, B12) were found on "' + settings.mapTab + '".', ui.ButtonSet.OK); return; }
   seats.sort(function (a, b) {
@@ -183,7 +188,7 @@ function setup() {
     row[C.ALERT - 1] = row[C.ALERT - 1] === true;
     row[C.DONE - 1] = row[C.DONE - 1] === true;
     row[C.UNREG - 1] = false;
-    if (!row[C.ORIG_BG - 1]) row[C.ORIG_BG - 1] = s.bg || '#ffffff';
+    if (!isHexColor_(row[C.ORIG_BG - 1])) row[C.ORIG_BG - 1] = isStatusColor_(s.bg) || !isHexColor_(s.bg) ? '#ffffff' : s.bg;
     row[C.VIA - 1] = via_(row);
     return row;
   });
@@ -229,6 +234,9 @@ function setup() {
   // Repaint the map for any existing registrations / issues.
   var mapSheet = map;
   rows.forEach(function (row) { if (row[C.NAME - 1] || row[C.ISSUE - 1]) paintSeat_(mapSheet, row); });
+
+  // Recompute ⚠ Issue (claims / same name twice) for the rebuilt rows.
+  try { refreshIssues_(getRegistry_()); } catch (e) { /* not fatal */ }
 
   // 3) Triggers (edit checkbox + re-alert timer).
   installTriggers_();
@@ -342,6 +350,60 @@ function a1_(row, col) {
   while (col > 0) { var m = (col - 1) % 26; s = String.fromCharCode(65 + m) + s; col = Math.floor((col - 1) / 26); }
   return s + row;
 }
+function isA1_(v) { return /^[A-Z]{1,3}\d{1,4}$/.test(String(v || '').trim()); }
+var STATUS_VALUES = ['Registered', 'Alerted', 'On the way', 'Done ✓'];
+
+/**
+ * Rebuilds one registry row in the CURRENT layout from whatever is in the sheet.
+ * Each value is taken from its current position if it looks right there, otherwise from
+ * where the previous version kept it (previous layout: 1 Seat, 2 Name, 3 Registered, 4 ALERT,
+ * 5 Status, 6 First alerted, 7 On my way at, 8 Alerts sent, 9 Map cell, 10 Device,
+ * 11 Push subscription, 12 Alert ID, 13 Last sent, 14 Original colour, 15 Issue, 16 Claim, 17 Name cell).
+ */
+function recoverRow_(src) {
+  var g = function (col) { return src[col - 1] === undefined ? '' : src[col - 1]; };
+  var isDate = function (v) { return v instanceof Date; };
+  var isDevice = function (v) { return /^[A-Za-z0-9_-]{8,64}$/.test(String(v || '')) && !isA1_(v); };
+  var isSub = function (v) { return /"endpoint"/.test(String(v || '')); };
+  var isClaim = function (v) { return /"device"/.test(String(v || '')) && /"name"/.test(String(v || '')); };
+  var isAlertId = function (v) { return /^\d{10,}-\d+$/.test(String(v || '')); };
+  var pick = function (a, b, test) { return test(a) ? a : (test(b) ? b : ''); };
+
+  var row = blankRow_();
+  row[C.SEAT - 1] = g(1);
+  row[C.NAME - 1] = g(2);
+  row[C.REGISTERED - 1] = g(3);
+  row[C.ALERT - 1] = g(4) === true;
+  row[C.DONE - 1] = g(C.DONE) === true;
+  var st = STATUS_VALUES.indexOf(String(g(C.STATUS))) >= 0 ? g(C.STATUS) : (STATUS_VALUES.indexOf(String(g(5))) >= 0 ? g(5) : '');
+  if (!st && row[C.NAME - 1]) st = row[C.DONE - 1] ? STATUS.DONE : STATUS.REGISTERED;
+  if (!row[C.NAME - 1]) st = '';
+  row[C.STATUS - 1] = st;
+  row[C.ALERTED_AT - 1] = pick(g(C.ALERTED_AT), g(6), isDate);
+  row[C.ACK_AT - 1] = pick(g(C.ACK_AT), g(7), isDate);
+  row[C.COUNT - 1] = typeof g(C.COUNT) === 'number' ? g(C.COUNT) : (typeof g(8) === 'number' ? g(8) : '');
+  row[C.MOBILE - 1] = /^09\d{9}$/.test(String(g(C.MOBILE))) ? String(g(C.MOBILE)) : '';
+  row[C.DEVICE - 1] = pick(g(C.DEVICE), g(10), isDevice);
+  row[C.SUB - 1] = pick(g(C.SUB), g(11), isSub);
+  row[C.ALERT_ID - 1] = pick(g(C.ALERT_ID), g(12), isAlertId);
+  row[C.LAST_SENT - 1] = pick(g(C.LAST_SENT), g(13), isDate);
+  row[C.ORIG_BG - 1] = pick(g(C.ORIG_BG), g(14), isHexColor_);
+  row[C.CLAIM - 1] = pick(g(C.CLAIM), g(16), isClaim);
+  row[C.PUSH_OK - 1] = isDate(g(C.PUSH_OK)) ? g(C.PUSH_OK) : '';
+  if (!row[C.NAME - 1]) {                    // empty seat: nothing else should linger
+    [C.DEVICE, C.SUB, C.MOBILE, C.PUSH_OK, C.ALERT_ID, C.COUNT, C.ALERTED_AT, C.ACK_AT, C.LAST_SENT]
+      .forEach(function (col) { row[col - 1] = ''; });
+    row[C.ALERT - 1] = false; row[C.DONE - 1] = false;
+  }
+  return row;
+}
+
+function isHexColor_(v) { return /^#[0-9a-f]{6}$/i.test(String(v || '').trim()); }
+function isStatusColor_(v) {
+  var x = String(v || '').toLowerCase();
+  return [COLORS.alertedFill, COLORS.onWayFill, COLORS.issueFill, COLORS.doneFill]
+    .some(function (c) { return c.toLowerCase() === x; });
+}
 function blankRow_() { var r = []; for (var k = 0; k < NCOLS; k++) r.push(''); return r; }
 function normSeat_(v) { return String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
 function normName_(v) { return String(v || '').replace(/^'/, '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
@@ -354,16 +416,16 @@ function safeText_(v) {
 function paintSeat_(map, row) {
   map = map || mapSheet_();
   var cell = row[C.MAP_CELL - 1];
-  if (!map || !cell) return;
+  if (!map || !isA1_(cell)) return;           // layout not rebuilt yet — skip painting, never fail
   var nameCell = row[C.NAME_CELL - 1];
-  if (nameCell) {
+  if (isA1_(nameCell)) {
     var nm = String(row[C.NAME - 1] || '');
     var nrg = map.getRange(String(nameCell));
     if (String(nrg.getDisplayValue()) !== nm) nrg.setValue(nm ? safeText_(nm) : '');
   }
   var rg = map.getRange(cell);
   var status = row[C.STATUS - 1];
-  var orig = row[C.ORIG_BG - 1] || null;
+  var orig = isHexColor_(row[C.ORIG_BG - 1]) ? String(row[C.ORIG_BG - 1]).trim() : null; // never pass a bad colour
   var thick = SpreadsheetApp.BorderStyle.SOLID_THICK;
   if (status === STATUS.ALERTED) {
     rg.setBackground(COLORS.alertedFill).setBorder(true, true, true, true, false, false, COLORS.alertedBorder, thick).setFontWeight('bold');

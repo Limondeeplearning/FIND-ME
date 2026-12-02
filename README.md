@@ -6,7 +6,7 @@ Participants scan a QR code, register their **name + seat**. When you select the
 
 They tap **On my way** and the seat turns green on your sheet. Each participant's **name appears in the cell above their seat** on the seat map.
 
-**Reachability check:** right after registering, each phone gets an automatic *"✅ You're all set"* notification. If it arrives, the phone is **confirmed**. If it doesn't (phones that block notifications, such as many Xiaomi/Oppo/vivo, or iPhone in a Safari tab), the page asks for a **mobile number** and that person gets an **SMS** when called (via Semaphore). The registry's **Alert via** column shows how each seat will be reached.
+**Reachability check:** right after registering, each phone gets an automatic *"✅ You're all set"* notification. If it arrives, the phone is **confirmed**. If it doesn't (phones that block notifications, such as many Xiaomi/Oppo/vivo, or iPhone in a Safari tab), the page asks them to keep it open or come back at awarding time. The registry's **Alert via** column shows **Push ✓** or **Page only** (treat any leftover **SMS** as Page only).
 
 **Wrong-seat safety net:** before registering, participants see a small hall map with their seat highlighted and must confirm it. If a seat is already taken, they can tap **This is my seat — get staff help**, which turns the seat **red** on your map. Staff then unregister the wrong person. That phone gets a **"Please register again"** notification, and the person who asked gets the seat automatically.
 
@@ -67,14 +67,13 @@ In **Vercel → Project → Settings → Environment Variables**, add:
 2. It shows a **SHARED_SECRET**. Paste it into Vercel as `SHARED_SECRET`, then **Redeploy** in Vercel.
 3. Sheet: **📣 Find Me → 🧪 Test connection**. All four lines should be ✅.
 
-### 6. SMS fallback (Semaphore), optional and paid
-Without SMS, phones that can't get notifications are told: *"Please keep this page open, or come back here when it's awarding time."* They show as **Page only** in the registry, so ushers know whom to check. If you set up SMS later, those phones automatically start offering a mobile-number field instead.
-1. Create an account at **semaphore.co** and load credits. Texts use the **priority** route (skips the queue) at 2 credits each, about ₱1.12 per text; you can switch this off in Settings.
-2. Sheet: **📣 Find Me → 📱 Set up SMS (Semaphore)** and paste your **API key**. It's stored privately, not in the sheet.
-3. **📣 Find Me → 📱 Send a test SMS** to your own number. If Semaphore reports a **sender name** error, register a sender name in your Semaphore dashboard and type it into **SMS sender name** in **Find Me Settings**.
-4. Options in **Find Me Settings**: SMS on/off, sender name, text again on re-alerts, confirmation text when a number is saved, priority route.
+### 6. Notifications are required
+Participants fill in their name and seat first. When they tap **Yes, that's my seat**, a full-screen pop-up says **"Last step: turn on notifications to finish"**; there's no "Not now". Tapping **Allow** finishes the registration automatically, and nothing is registered before that. (**‹ Edit my name or seat** lets them go back and fix a typo.) If they previously tapped **Block**, the pop-up shows how to allow them again and an **"I've turned it on — check again"** button; their name and seat are kept. These are shown **when the page opens**, because they must switch apps or see staff first: **iPhone in Safari** gets the **Add to Home Screen** steps (iPhones only send alerts to Home Screen apps). **Messenger/Facebook/Mi Browser** get the **Open in Chrome** screen with no way to continue there. Phones with no notification support are told to **see a staff member**. If a registered participant later turns notifications off, the pop-up comes back (alerts still flash on top of it).
 
-### 7. QR code
+### 7. Phones that block background notifications
+After registering, each phone gets an automatic "You're all set" notification. Phones where it doesn't arrive show **"Notifications can't reach this phone — please keep this page open, or come back here when it's awarding time."** Android phones also get a tip; on Xiaomi/Redmi/POCO it opens automatically: **Settings → Apps → Chrome → Battery saver → No restrictions**, plus **Autostart** on. SMS is **not used** by the website. The sheet still has SMS menu items and settings; ignore them, they do nothing without a paid Semaphore key.
+
+### 8. QR code
 Make a QR code of your Vercel address and print it on seat cards, the program, or the screen. In Chrome on a computer: open the site → **Share icon** in the address bar → **Create QR code** → **Download**. QR Code Monkey or Canva also work. Choose a **static** QR code, because some free "dynamic" ones stop working when their trial ends.
 
 Tell participants to **scan with their Camera app**. If the link is opened inside Messenger, Facebook, Instagram, Viber and similar apps, Find Me shows an **Open in your browser** screen. On Android, a button switches to Chrome; on iPhone, it shows the steps. Registration is blocked there because those in-app browsers can't receive background alerts. On Xiaomi/Redmi/Poco, Oppo/Realme, vivo, Huawei, Infinix/Tecno and UC browsers, which phone QR scanners often open, it recommends Chrome with the same button and offers a **Continue anyway** link.

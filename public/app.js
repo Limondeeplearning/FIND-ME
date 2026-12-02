@@ -28,6 +28,17 @@
   const canVibrate = typeof navigator.vibrate === 'function' && !isIOS;
   const wakeSupported = 'wakeLock' in navigator;
   const isAndroid = /Android/i.test(ua);
+  let isXiaomi = /Xiaomi|Redmi|POCO|MiuiBrowser|HyperOS/i.test(ua);
+  if (isAndroid && !isXiaomi && navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) {
+    // Chrome hides the phone model in its user agent; ask for it (e.g. "23106RN0DA" = Redmi).
+    navigator.userAgentData.getHighEntropyValues(['model']).then((h) => {
+      if (/Redmi|POCO|Xiaomi|^M\d{4}|^2\d{3}[0-9A-Z]{4,7}$/i.test(h.model || '')) {
+        isXiaomi = true;
+        setXiaomiTip();
+        if (state.reg) checkReach();
+      }
+    }).catch(() => {});
+  }
 
   /* In-app browsers (Messenger, Facebook, Instagram…) can't receive push alerts. */
   const IN_APP = [
@@ -62,7 +73,7 @@
 
   const state = {
     config: { vapidPublicKey: '', eventName: '', eventSubtitle: '' },
-    reg: store.get(KEYS.reg),       // { name, seat, endpoint, serverAt, regAt, verified, mobile }
+    reg: store.get(KEYS.reg),       // { name, seat, endpoint, serverAt, regAt, verified }
     claim: store.get(KEYS.claim),   // { name, seat, endpoint, serverAt }
     pendingForm: null,              // { name, seat } between form and confirm
     layout: null,                   // { seats: Map(seat → [row, col]), stage, ... }
@@ -79,7 +90,9 @@
     lastAckRetry: 0,
     syncTried: false,
     reachTimer: null,
-    smsAvailable: store.get('findme.smsAvailable', false), // only offer texts when the sheet has SMS set up
+    gateKind: null,
+    gateFor: null,
+    gateTimer: null,
   };
 
   /* ---------------- helpers ---------------- */
@@ -386,7 +399,7 @@
   /** Our "this is my seat" claim was resolved in our favour. */
   function onGranted(seat, serverAt) {
     const c = state.claim || {};
-    saveReg({ name: c.name || store.get(KEYS.lastName, ''), seat, endpoint: c.endpoint || '', serverAt: serverAt || Date.now(), regAt: Date.now() - CONFIRM_WAIT_MS, verified: false, mobile: '' });
+    saveReg({ name: c.name || store.get(KEYS.lastName, ''), seat, endpoint: c.endpoint || '', serverAt: serverAt || Date.now(), regAt: Date.now() - CONFIRM_WAIT_MS, verified: false });
     saveClaim(null);
     state.missCount = 0;
     enterWaiting();
@@ -408,11 +421,6 @@
   }
 
   function applyServer(data) {
-    if (typeof data.smsAvailable === 'boolean' && data.smsAvailable !== state.smsAvailable) {
-      state.smsAvailable = data.smsAvailable;
-      store.set('findme.smsAvailable', data.smsAvailable);
-      if (state.reg) setTimeout(checkReach, 0);
-    }
     if (data.title) state.title = data.title;
     if (data.message) state.message = data.message;
     const devices = data.devices || null;
@@ -470,7 +478,6 @@
     } catch { return 0; }
   }
 
-  const maskMobile = (m) => (m && m.length === 11 ? m.slice(0, 4) + ' *** ' + m.slice(7) : m || '');
 
   async function checkReach() {
     if (!state.reg) return;
@@ -487,84 +494,42 @@
     const permOk = pushSupported && Notification.permission === 'granted';
     const waited = Date.now() - (r.regAt || 0);
     const pending = !r.verified && permOk && r.endpoint && waited < CONFIRM_WAIT_MS;
-    const needSms = !r.verified && !pending;
+    const notReachable = !r.verified && !pending;
     if (pending) state.reachTimer = setTimeout(checkReach, CONFIRM_WAIT_MS - waited + 500);
-    renderSms(needSms);
+    renderReach(notReachable);
     updateChecks();
   }
 
-  function renderSms(needSms) {
-    const r = state.reg;
-    const card = $('sms-card');
-    const hasMobile = !!(r && r.mobile);
-    if (!state.smsAvailable && !hasMobile) {
-      // No SMS for this event: tell them to keep the page open / come back at awarding time.
-      card.hidden = !needSms;
-      card.classList.remove('saved');
-      $('sms-form').hidden = true;
-      $('sms-saved').hidden = true;
-      $('sms-text').hidden = false;
-      $('sms-kicker').textContent = 'Heads up';
-      $('sms-title').textContent = "Notifications can't reach this phone";
-      $('sms-text').textContent = "Please keep this page open, or come back here when it's awarding time. Your screen will flash and show your seat when you're called.";
-      $('sms-link').hidden = true;
-      return;
-    }
-    const show = hasMobile || needSms || card.dataset.open === '1';
-    card.hidden = !show;
-    card.classList.toggle('saved', hasMobile);
-    $('sms-form').hidden = hasMobile && card.dataset.editing !== '1';
-    $('sms-saved').hidden = !hasMobile || card.dataset.editing === '1';
-    if (hasMobile) $('sms-masked').textContent = maskMobile(r.mobile);
-    $('sms-text').hidden = hasMobile && card.dataset.editing !== '1';
-    if (hasMobile && card.dataset.editing !== '1') {
-      $('sms-kicker').textContent = 'Text alerts on';
-      $('sms-title').textContent = "You're covered";
-    } else if (needSms) {
-      $('sms-kicker').textContent = 'Get your alert by text';
-      $('sms-title').textContent = "Notifications can't reach this phone";
-      $('sms-text').textContent = "Enter your mobile number and we'll text you when it's your turn. No settings needed.";
-    } else {
-      $('sms-kicker').textContent = 'Optional';
-      $('sms-title').textContent = 'Also get a text message';
-      $('sms-text').textContent = "We'll text you too when it's your turn.";
-    }
-    $('sms-link').hidden = show || !!(r && r.verified);
+  /** Phones whose notifications can't be confirmed: tell them to keep the page open. */
+  function renderReach(notReachable) {
+    $('reach-card').hidden = !notReachable;
+    // Android background tip: opened automatically on Xiaomi/Redmi/POCO when not confirmed.
+    const tip = $('bg-tip');
+    tip.hidden = !isAndroid;
+    if (isAndroid && notReachable && isXiaomi && !tip.dataset.touched) tip.open = true;
   }
 
-  async function onSmsSubmit(ev) {
-    ev.preventDefault();
-    const err = $('sms-error');
-    err.hidden = true;
-    const raw = $('mobile').value;
-    const digits = raw.replace(/[^0-9]/g, '');
-    const mobile = digits.startsWith('639') ? '0' + digits.slice(2) : digits.length === 10 && digits.startsWith('9') ? '0' + digits : digits;
-    if (raw.trim() && !/^09\d{9}$/.test(mobile)) {
-      err.textContent = 'Please enter a PH mobile number like 0917 123 4567.';
-      err.hidden = false;
-      return;
-    }
-    setBusy('sms-save', true, 'Saving…');
-    try {
-      const { data } = await api('/api/register', { mode: 'mobile', seat: state.reg.seat, deviceId: deviceId(), mobile: raw.trim() ? mobile : '' });
-      if (!data.ok) {
-        err.textContent = data.code === 'MOBILE_INVALID' ? 'Please enter a PH mobile number like 0917 123 4567.'
-          : data.code === 'NOT_YOUR_SEAT' ? 'This phone is no longer registered to that seat. Please register again.'
-          : 'Could not save right now. Please try again.';
-        err.hidden = false;
-        return;
-      }
-      saveReg({ ...state.reg, mobile: data.mobile || '' });
-      $('sms-card').dataset.editing = '';
-      $('sms-note').textContent = !data.mobile ? '' : data.confirmSent ? 'We just sent you a confirmation text.'
-        : data.smsReady ? '' : 'Please also keep this page open, just in case.';
-      toast(data.mobile ? 'Mobile number saved.' : 'Mobile number removed.');
-      checkReach();
-    } catch {
-      err.textContent = "Can't connect. Check your Wi-Fi or mobile data and try again.";
-      err.hidden = false;
-    } finally {
-      setBusy('sms-save', false);
+  function setXiaomiTip() {
+    const steps = $('tip-steps');
+    steps.textContent = '';
+    const add = (html) => {
+      const li = document.createElement('li');
+      const n = document.createElement('span'); n.className = 'n'; n.textContent = String(steps.children.length + 1);
+      const t = document.createElement('span'); t.innerHTML = html; // static strings only
+      li.append(n, t); steps.appendChild(li);
+    };
+    if (isXiaomi) {
+      $('tip-title').textContent = 'Do this once on this phone';
+      $('tip-sub').textContent = 'So alerts reach you even when Chrome is in the background';
+      add('Open <b>Settings → Apps → Manage apps → Chrome</b>.');
+      add('Tap <b>Battery saver</b> and choose <b>No restrictions</b>.');
+      add('Turn on <b>Autostart</b>.');
+    } else {
+      $('tip-title').textContent = 'Using Xiaomi, Redmi, POCO, Oppo, vivo or Infinix?';
+      $('tip-sub').textContent = 'One setting helps alerts reach you in the background';
+      add('Open <b>Settings → Apps → Chrome</b>.');
+      add('Under <b>Battery</b>, choose <b>No restrictions</b> / <b>Allow background activity</b>.');
+      add('If you see <b>Autostart</b>, turn it on.');
     }
   }
 
@@ -577,25 +542,23 @@
   }
 
   function updateChecks() {
-    const fallback = state.smsAvailable ? 'add your mobile number above' : "keep this page open or come back here when it's awarding time";
+    const fallback = "keep this page open or come back here when it's awarding time";
     const btn = $('notif-btn');
     btn.hidden = true;
     if (!pushSupported) {
-      if (state.reg && state.reg.mobile) setChk('chk-notif', 'warn', "Not available here — you'll get a text instead.");
-      else if (isIOS && !isStandalone) setChk('chk-notif', 'warn', 'Only while this page is open. Add Find Me to your Home Screen, or ' + fallback + '.');
+      if (isIOS && !isStandalone) setChk('chk-notif', 'warn', 'Only while this page is open. Add Find Me to your Home Screen, or ' + fallback + '.');
       else setChk('chk-notif', 'warn', 'Not available on this browser — keep this page open on screen.');
     } else if (Notification.permission === 'granted') {
       const r = state.reg || {};
       if (r.endpoint && r.verified) setChk('chk-notif', 'ok', 'Confirmed — alerts reach you even when your phone is locked.');
       else if (r.endpoint && Date.now() - (r.regAt || 0) < CONFIRM_WAIT_MS) setChk('chk-notif', 'warn', 'Checking… you should get a "You\'re all set" notification in a few seconds.');
-      else if (r.endpoint) setChk('chk-notif', 'warn', r.mobile ? 'Not confirmed on this phone — you\'ll get a text instead.' : 'Not confirmed — this phone may block notifications. Please ' + fallback + '.');
+      else if (r.endpoint) setChk('chk-notif', 'warn', 'Not confirmed — this phone may block notifications. Please ' + fallback + '.');
       else if (state.syncTried) setChk('chk-notif', 'warn', "This browser couldn't turn on lock-screen alerts (private/incognito tab?). Keep this page open.");
       else setChk('chk-notif', 'warn', 'Allowed — finishing setup…');
     } else if (Notification.permission === 'denied') {
-      if (state.reg && state.reg.mobile) setChk('chk-notif', 'warn', "Off on this phone — you'll get a text instead.");
-      else setChk('chk-notif', 'bad', 'Blocked on this phone. Please ' + fallback + '.');
+      setChk('chk-notif', 'bad', 'Blocked on this phone. Please ' + fallback + '.');
     } else {
-      setChk('chk-notif', 'warn', state.reg && state.reg.mobile ? "Off — you'll get a text instead." : 'Off — tap Turn on, or ' + fallback + '.');
+      setChk('chk-notif', 'warn', 'Off — tap Turn on, or ' + fallback + '.');
       btn.hidden = false;
     }
 
@@ -741,8 +704,7 @@
       add('Choose <b>Open in Safari</b> (or <b>Open in browser</b>).');
       add('In Safari, tap <b>Share → Add to Home Screen</b>, then open Find Me from your Home Screen.');
     }
-    // Unknown web views might be a real browser we didn't recognise — allow a way through.
-    $('ia-continue').hidden = inApp.known;
+    $('ia-continue').hidden = true; // notifications are required — no way around opening a real browser
   }
 
   async function copyLink() {
@@ -772,7 +734,7 @@
     show('register');
     showStep('form');
     setConn('ready');
-    $('ios-guide').hidden = !(isIOS && !isStandalone && !store.get(KEYS.iosSkip, false));
+    $('ios-guide').hidden = true; // the notifications pop-up covers iPhone Home Screen setup
     const last = store.get(KEYS.lastName, '');
     if (last && !$('name').value) $('name').value = last;
   }
@@ -781,9 +743,6 @@
     show('waiting');
     $('w-seat').textContent = state.reg.seat;
     $('w-name').textContent = state.reg.name;
-    $('sms-card').dataset.open = '';
-    $('sms-card').dataset.editing = '';
-    $('sms-note').textContent = '';
     updateChecks();
     requestWake();
     poll();
@@ -854,7 +813,7 @@
     saveReg({ name, seat, endpoint: sub ? sub.endpoint : '', serverAt: data.serverTime || 0, regAt: t0 || Date.now(), verified: false, mobile: '' });
     state.missCount = 0;
     enterWaiting();
-    toast(sub ? 'You are registered. Checking alerts…' : 'You are registered.');
+    toast(sub ? 'You are registered. Checking alerts…' : 'You are registered. Keep this page open.');
     if (data.status === 'Alerted' && data.alertId && !ackedSet().has(data.alertId)) triggerAlert(data.alertId);
   }
 
@@ -862,6 +821,10 @@
   async function onConfirmYes() {
     const f = state.pendingForm;
     if (!f) return showStep('form');
+    const gk = gateKind();
+    if (gk) return showGate(gk);
+    const ek = pushSupported ? endGateKind() : null;
+    if (ek) return showGate(ek, 'register');               // last step: notifications, then we register
     const subPromise = askPushInTap(); // must start inside the tap
     unlockAudio();
     setBusy('confirm-yes', true, 'Registering…');
@@ -892,6 +855,10 @@
   async function onClaim() {
     const f = state.pendingForm;
     if (!f) return showStep('form');
+    const gk = gateKind();
+    if (gk) return showGate(gk);
+    const ek = pushSupported ? endGateKind() : null;
+    if (ek) return showGate(ek, 'claim');
     const subPromise = askPushInTap();
     setBusy('taken-claim', true, 'Notifying staff…');
     $('t-error').hidden = true;
@@ -968,6 +935,153 @@
     $('seat').focus();
   }
 
+  /* ---------------- notifications pop-up (required, no "Not now") ---------------- */
+  /** Which pop-up this phone needs right now, or null when notifications are on. */
+  /** Pop-up needed when the page opens (or null). New participants on Android / the iPhone app
+   *  are asked at the END of registration instead — see endGateKind(). */
+  function gateKind() {
+    if (inApp) return null;                                   // the "Open in your browser" screen comes first
+    if (isIOS && !isStandalone) return 'ios-home';            // iPhone: only Home Screen apps get alerts
+    if (!pushSupported) return state.reg || state.claim ? null : 'unsupported';
+    if (!state.reg && !state.claim) return null;              // not registered yet → asked at the last step
+    if (Notification.permission === 'granted') return null;
+    return Notification.permission === 'denied' ? 'denied' : 'ask';
+  }
+  const endGateKind = () => (Notification.permission === 'granted' ? null : Notification.permission === 'denied' ? 'denied' : 'ask');
+
+  function refreshGate() {
+    if (state.gateFor) {                                       // last step of registration is waiting
+      if (Notification.permission === 'granted') return onPermissionGranted();
+      return showGate(endGateKind(), state.gateFor);
+    }
+    const kind = gateKind();
+    if (kind) showGate(kind);
+    else if (!$('gate').hidden) hideGate();
+  }
+
+  function gateSteps(items) {
+    const ol = $('g-steps');
+    ol.textContent = '';
+    items.forEach((html, i) => {
+      const li = document.createElement('li');
+      const n = document.createElement('span'); n.className = 'n'; n.textContent = String(i + 1);
+      const t = document.createElement('span'); t.innerHTML = html; // static strings only
+      li.append(n, t); ol.appendChild(li);
+    });
+    ol.hidden = !items.length;
+  }
+
+  function showGate(kind, forWhat) {
+    state.gateKind = kind;
+    state.gateFor = forWhat || null;                          // 'register' | 'claim' when finishing registration
+    const g = $('gate');
+    const btn = $('g-btn');
+    const finishing = !!state.gateFor;
+    $('g-error').hidden = true;
+    $('g-back').hidden = !finishing;
+    g.dataset.kind = kind;
+    if (kind === 'ask') {
+      $('g-kicker').textContent = finishing ? 'Last step' : 'Required';
+      $('g-title').textContent = finishing ? 'Turn on notifications to finish' : 'Turn on notifications';
+      $('g-text').textContent = "So your phone can alert you when it's your turn — even when it's locked. When your phone asks, tap Allow.";
+      gateSteps([]);
+      btn.hidden = false;
+      btn.querySelector('.btn-label').textContent = finishing ? (state.gateFor === 'claim' ? 'Turn on & notify staff' : 'Turn on & finish registering') : 'Turn on notifications';
+    } else if (kind === 'denied') {
+      $('g-kicker').textContent = finishing ? 'Last step' : 'Required';
+      $('g-title').textContent = 'Notifications are blocked';
+      $('g-text').textContent = 'Find Me needs notifications to alert you. Please turn them back on' +
+        (finishing ? ' — your name and seat are saved:' : ':');
+      gateSteps(isIOS ? [
+        'Open your iPhone <b>Settings → Notifications</b>.',
+        'Tap <b>Find Me</b> and turn on <b>Allow Notifications</b>.',
+        'Come back here.',
+      ] : [
+        'Tap the <b>🔒</b> (or <b>ⓘ</b>) icon next to the web address at the top.',
+        'Tap <b>Permissions</b> → <b>Notifications</b> (or <b>Site settings</b>).',
+        'Choose <b>Allow</b>, then come back here.',
+      ]);
+      btn.hidden = false;
+      btn.querySelector('.btn-label').textContent = "I've turned it on — check again";
+    } else if (kind === 'ios-home') {
+      $('g-kicker').textContent = 'iPhone — one more step';
+      $('g-title').textContent = 'Add Find Me to your Home Screen';
+      $('g-text').textContent = 'iPhones only send alerts to Home Screen apps.' +
+        (state.reg ? ' Then register again there with the same name and seat.' : '');
+      gateSteps([
+        'Tap the <b>Share</b> button at the bottom of Safari.',
+        'Scroll and tap <b>Add to Home Screen</b>, then <b>Add</b>.',
+        'Open <b>Find Me</b> from your Home Screen and turn on notifications there.',
+      ]);
+      btn.hidden = true;
+    } else {
+      $('g-kicker').textContent = 'Heads up';
+      $('g-title').textContent = "This phone can't receive Find Me alerts";
+      $('g-text').textContent = "Please see a staff member — they'll make sure you're called.";
+      gateSteps([]);
+      btn.hidden = true;
+    }
+    g.hidden = false;
+    document.body.classList.add('gated');
+    // Notice when notifications get allowed another way (Chrome's permission bubble, Settings…)
+    clearInterval(state.gateTimer);
+    state.gateTimer = setInterval(() => {
+      if (pushSupported && Notification.permission === 'granted' && state.gateKind && state.gateKind !== 'ios-home') onPermissionGranted();
+    }, 2000);
+    if (!btn.hidden) btn.focus({ preventScroll: true });
+  }
+
+  function hideGate() {
+    clearInterval(state.gateTimer);
+    $('gate').hidden = true;
+    document.body.classList.remove('gated');
+    state.gateKind = null;
+    state.gateFor = null;
+  }
+
+  function onGateButton() {
+    if (state.gateKind === 'denied') {
+      if (Notification.permission === 'granted') return onPermissionGranted();
+      // Browsers only pick up a changed setting after a reload — keep their name + seat.
+      if (state.gateFor && state.pendingForm) {
+        try { sessionStorage.setItem('findme.resume', JSON.stringify({ ...state.pendingForm, for: state.gateFor })); } catch { /* ignore */ }
+      }
+      location.reload();
+      return;
+    }
+    if (state.gateKind !== 'ask') return;
+    unlockAudio();
+    if (Notification.permission === 'granted') return onPermissionGranted();
+    let req;
+    try { req = Notification.requestPermission(); } catch { req = Promise.resolve(Notification.permission); }
+    Promise.resolve(req).then((res) => {
+      if (res === 'granted') return onPermissionGranted();
+      if (res === 'denied') return showGate('denied', state.gateFor);
+      $('g-error').textContent = 'Please tap Allow when your phone asks.';
+      $('g-error').hidden = false;
+    });
+  }
+
+  async function onPermissionGranted() {
+    if ($('gate').hidden && !state.gateKind) return;
+    const forWhat = state.gateFor;
+    hideGate();
+    toast('Notifications are on ✓');
+    if (forWhat === 'register') return onConfirmYes();   // finish the registration they started
+    if (forWhat === 'claim') return onClaim();
+    if (!state.reg) return;
+    // Already registered without notifications → link this phone for lock-screen alerts now.
+    try {
+      const sub = await getSubscription();
+      if (sub) {
+        const { data } = await sendRegistration(state.reg.name, state.reg.seat, sub);
+        if (data.ok) saveReg({ ...state.reg, endpoint: sub.endpoint, serverAt: data.serverTime || state.reg.serverAt, regAt: Date.now() - 2000, verified: false });
+      }
+    } catch (err) { console.warn('subscribe after permission failed', err); }
+    updateChecks();
+    checkReach();
+  }
+
   /* ---------------- init ---------------- */
   async function init() {
     $('reg-form').addEventListener('submit', onRegisterForm);
@@ -975,7 +1089,7 @@
       const v = normSeat(e.target.value).slice(0, 5);
       if (e.target.value !== v) e.target.value = v;
     });
-    $('ios-skip').addEventListener('click', () => { store.set(KEYS.iosSkip, true); $('ios-guide').hidden = true; $('name').focus(); });
+
     $('confirm-yes').addEventListener('click', onConfirmYes);
     $('confirm-edit').addEventListener('click', () => { showStep('form'); $('seat').focus(); $('seat').select(); });
     $('taken-edit').addEventListener('click', () => { showStep('form'); $('seat').value = ''; $('seat').focus(); });
@@ -985,16 +1099,9 @@
     $('close-btn').addEventListener('click', closeAlert);
     $('n-btn').addEventListener('click', onNoticeButton);
     $('ia-copy').addEventListener('click', copyLink);
-    $('sms-form').addEventListener('submit', onSmsSubmit);
-    $('sms-change').addEventListener('click', () => {
-      const card = $('sms-card');
-      card.dataset.editing = '1';
-      $('mobile').value = (state.reg && state.reg.mobile) || '';
-      renderSms(false);
-      $('mobile').focus();
-    });
-    $('sms-link').addEventListener('click', () => { $('sms-card').dataset.open = '1'; renderSms(false); $('mobile').focus(); });
-    $('ia-continue').addEventListener('click', () => { store.set('findme.iaSkip', true); enterRegister(); });
+    $('bg-tip').addEventListener('toggle', () => { $('bg-tip').dataset.touched = '1'; });
+    $('g-btn').addEventListener('click', onGateButton);
+    $('g-back').addEventListener('click', () => { hideGate(); showStep('form'); $('seat').focus(); });
     $('test-btn').addEventListener('click', onTest);
     $('change-btn').addEventListener('click', onChangeSeat);
     $('notif-btn').addEventListener('click', onEnableNotifications);
@@ -1010,6 +1117,7 @@
       document.body.classList.toggle('paused', document.hidden);
       if (document.hidden) { if (state.effectsTimer) stopEffects(); return; }
       if (state.current && !state.current.acked && !state.effectsTimer) startEffects(); // alert waiting for them
+      refreshGate(); // they may have just turned notifications on in Settings
       if (state.reg || state.claim) { requestWake(); poll(); if (state.reg) { updateChecks(); checkReach(); } }
     });
 
@@ -1032,6 +1140,7 @@
     }
 
     loadLayout();
+    setXiaomiTip();
     try {
       const { data } = await api('/api/config');
       if (data.ok) state.config = data;
@@ -1049,11 +1158,29 @@
       if (fromNotif && !ackedSet().has(fromNotif)) triggerAlert(fromNotif);
     } else if (state.claim) {
       enterPending();
-    } else if (inApp && !store.get('findme.iaSkip', false)) {
+    } else if (inApp) {
       enterInApp();
     } else {
       enterRegister();
+      resumeAfterReload();
     }
+    refreshGate();
+  }
+
+  function resumeAfterReload() {
+    let r = null;
+    try { r = JSON.parse(sessionStorage.getItem('findme.resume') || 'null'); sessionStorage.removeItem('findme.resume'); } catch { /* ignore */ }
+    if (!r || !r.name || !r.seat) return;
+    $('name').value = r.name;
+    $('seat').value = r.seat;
+    state.pendingForm = { name: r.name, seat: r.seat };
+    $('c-seat').textContent = r.seat;
+    $('c-where').textContent = describeSeat(r.seat);
+    renderHall(r.seat);
+    showStep('confirm');
+    // Notifications allowed now → finish automatically; otherwise show the last-step pop-up again.
+    if (r.for === 'claim') { $('t-seat').textContent = r.seat; showStep('taken'); onClaim(); }
+    else onConfirmYes();
   }
 
   init();

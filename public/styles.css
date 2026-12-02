@@ -227,13 +227,34 @@ input[type="text"]:focus { outline: none; border-color: var(--lime); box-shadow:
 .copy-row .mini { height: 46px; padding: 0 18px; }
 .steps .kbd { display: inline-block; min-width: 26px; padding: 0 6px; border-radius: 7px; background: rgba(255,255,255,.14); font-weight: 800; text-align: center; }
 
-/* ---------- SMS fallback ---------- */
-.sms-card { border-color: rgba(255, 176, 32, .45); background: linear-gradient(160deg, rgba(255,176,32,.10), rgba(255,255,255,.03)); }
-.sms-card.saved { border-color: rgba(198, 244, 50, .4); background: linear-gradient(160deg, rgba(198,244,50,.08), rgba(255,255,255,.03)); }
-.sms-card form { margin-top: 12px; }
-.sms-card input[type="tel"] { font-size: 18px; letter-spacing: .03em; }
-.sms-ok { margin: 6px 0 2px; font-size: 17px; color: var(--lime); }
-.sms-link { display: block; margin: -4px 0 12px; }
+/* ---------- Not reachable + Android tip ---------- */
+.reach-card { border-color: rgba(255, 176, 32, .45); background: linear-gradient(160deg, rgba(255,176,32,.10), rgba(255,255,255,.03)); }
+.tip summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 12px; }
+.tip summary::-webkit-details-marker { display: none; }
+.tip summary > span:first-child { flex: 1; }
+.tip summary small { display: block; color: var(--muted); font-size: 13px; }
+.tip-chev { transition: transform .2s; color: var(--muted); }
+.tip[open] .tip-chev { transform: rotate(180deg); }
+.tip .steps { margin-bottom: 0; }
+
+/* ---------- Required notifications pop-up ---------- */
+.gate { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; overflow-y: auto;
+  padding: calc(28px + var(--safe-t)) 22px calc(28px + var(--safe-b));
+  background: radial-gradient(120% 70% at 50% 0%, rgba(124,92,255,.55) 0%, rgba(9,9,15,.97) 60%), var(--bg);
+  animation: rise .35s ease both; }
+.gate-inner { width: 100%; max-width: 460px; text-align: center; }
+.gate-bell { width: 108px; height: 108px; margin: 0 auto 22px; border-radius: 34px; display: grid; place-items: center; color: #0a0a0a;
+  background: var(--lime); box-shadow: 0 0 0 10px rgba(198,244,50,.12), 0 20px 60px rgba(198,244,50,.35); }
+.gate-bell svg { width: 58px; height: 58px; transform-origin: 50% 8%; animation: ring 2.4s ease-in-out infinite; }
+@keyframes ring { 0%, 55%, 100% { transform: rotate(0); } 60% { transform: rotate(16deg); } 66% { transform: rotate(-14deg); } 72% { transform: rotate(10deg); } 78% { transform: rotate(-6deg); } 84% { transform: rotate(2deg); } }
+@media (prefers-reduced-motion: reduce) { .gate-bell svg { animation: none; } }
+.gate h2 { font-size: clamp(32px, 9.5vw, 46px); line-height: 1.02; letter-spacing: -0.04em; font-weight: 900; margin: 0 0 12px; }
+.gate-text { margin: 0 0 22px; font-size: 18px; color: #d9d9e6; }
+.gate .steps { text-align: left; margin: 0 0 22px; padding: 16px; border-radius: 18px; background: rgba(255,255,255,.06); border: 1px solid var(--line); }
+.gate .error { text-align: left; }
+.gate .btn-primary { min-height: 64px; font-size: 18px; }
+body.gated { overflow: hidden; }
+.g-back { display: block; margin: 14px auto 0; }
 
 /* ---------- Staff notice overlay (calm, not flashing) ---------- */
 .notice { position: fixed; inset: 0; z-index: 110; display: grid; place-items: center; text-align: center;

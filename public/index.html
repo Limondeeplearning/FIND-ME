@@ -153,27 +153,18 @@
         <span><b>Tap to arm sound &amp; vibration</b><small>Needed once after opening the page</small></span>
       </button>
 
-      <!-- SMS fallback: shown when notifications can't be confirmed on this phone -->
-      <div class="card sms-card" id="sms-card" hidden>
-        <p class="card-kicker warn" id="sms-kicker">Get your alert by text</p>
-        <h2 id="sms-title">Notifications can't reach this phone</h2>
-        <p class="muted" id="sms-text">Enter your mobile number and we'll text you when it's your turn. No settings needed.</p>
-        <form id="sms-form" novalidate>
-          <label for="mobile" class="sr-only">Mobile number</label>
-          <div class="copy-row">
-            <input id="mobile" type="tel" inputmode="tel" autocomplete="tel" placeholder="09XX XXX XXXX" maxlength="16">
-            <button class="mini" id="sms-save" type="submit">Save</button>
-          </div>
-          <p class="error" id="sms-error" role="alert" hidden></p>
-          <p class="fineprint">Used only to text you during this ceremony. Deleted after the event.</p>
-        </form>
-        <div id="sms-saved" hidden>
-          <p class="sms-ok"><b>✓ We'll text <span id="sms-masked"></span></b> when it's your turn.</p>
-          <p class="muted" id="sms-note"></p>
-          <button class="link" id="sms-change" type="button">Change number</button>
-        </div>
+      <!-- Shown when notifications can't be confirmed on this phone -->
+      <div class="card reach-card" id="reach-card" hidden>
+        <p class="card-kicker warn">Heads up</p>
+        <h2>Notifications can't reach this phone</h2>
+        <p class="muted">Please keep this page open, or come back here when it's awarding time. Your screen will flash and show your seat when you're called.</p>
       </div>
-      <button class="link sms-link" id="sms-link" type="button" hidden>Also get a text message</button>
+
+      <!-- Android: one setting that helps background alerts (Xiaomi & similar) -->
+      <details class="card tip" id="bg-tip" hidden>
+        <summary><span><b id="tip-title">Using Xiaomi, Redmi, POCO, Oppo, vivo or Infinix?</b><small id="tip-sub">One setting helps alerts reach you in the background</small></span><span class="tip-chev" aria-hidden="true">▾</span></summary>
+        <ol class="steps" id="tip-steps"></ol>
+      </details>
 
       <ul class="checks card" aria-label="Alert readiness">
         <li id="chk-notif" class="chk"><span class="dot" aria-hidden="true"></span><span><b>Lock-screen alerts</b><small>Checking…</small></span><button type="button" class="mini" id="notif-btn" hidden>Turn on</button></li>
@@ -219,6 +210,25 @@
   <footer class="foot">
     <span>Find Me · Seat alerts</span>
   </footer>
+
+  <!-- Required: turn on notifications (no "Not now") -->
+  <div id="gate" class="gate" role="dialog" aria-modal="true" aria-labelledby="g-title" aria-describedby="g-text" hidden>
+    <div class="gate-inner">
+      <div class="gate-bell" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2Z" fill="currentColor"/></svg>
+      </div>
+      <p class="eyebrow" id="g-kicker">Required</p>
+      <h2 id="g-title">Turn on notifications</h2>
+      <p class="gate-text" id="g-text"></p>
+      <ol class="steps" id="g-steps" hidden></ol>
+      <p class="error" id="g-error" role="alert" hidden></p>
+      <button class="btn btn-primary" id="g-btn" type="button">
+        <span class="btn-label">Turn on notifications</span>
+        <span class="btn-arrow" aria-hidden="true">→</span>
+      </button>
+      <button class="link g-back" id="g-back" type="button" hidden>‹ Edit my name or seat</button>
+    </div>
+  </div>
 
   <!-- Full-screen alert -->
   <div id="alert" class="alert" role="alertdialog" aria-modal="true" aria-labelledby="alert-title" aria-describedby="alert-msg" hidden>
