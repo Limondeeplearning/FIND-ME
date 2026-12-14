@@ -137,7 +137,7 @@ input[type="text"]:focus, input[type="tel"]:focus { outline: none; border-color:
 .btn-primary { width: 100%; background: var(--blue); color: var(--ink); }
 .btn-primary:hover { background: #5cb6e3; }
 .btn-arrow { font-size: 18px; line-height: 1; }
-.btn-label {color: var(--grey-head);}
+.btn-label {color: var(--white);}
 .btn-ghost { background: var(--white); color: var(--ink); border: 1.5px solid var(--ink); font-weight: 600; min-height: 50px; }
 .btn-ghost-dark { background: transparent; color: var(--ink); border: 1.5px solid var(--ink); min-height: 50px; }
 .btn.wide { width: 100%; margin-top: 10px; }
