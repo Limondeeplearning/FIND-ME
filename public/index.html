@@ -5,36 +5,35 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Find Me · Seat Alerts</title>
   <meta name="description" content="Seat alerts for the awarding ceremony. Stay seated — your phone will tell you when it's your turn.">
-  <meta name="theme-color" content="#09090F">
-  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#FFFFFF">
+  <meta name="color-scheme" content="light">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Find Me">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap">
   <link rel="stylesheet" href="/styles.css">
   <script src="/app.js" defer></script>
 </head>
 <body>
-  <div class="bg" aria-hidden="true">
-    <div class="orb orb-a"></div>
-    <div class="orb orb-b"></div>
-    <div class="ring"></div>
-  </div>
+  <div class="bg" aria-hidden="true"><div class="orb"></div></div>
 
   <a class="skip" href="#main">Skip to content</a>
 
   <header class="top">
-    <div class="brand">
-      <span class="brand-mark" aria-hidden="true"></span>
-      <span class="brand-text">
-        <strong id="event-name">REBUILD Conference</strong>
-        <small id="event-sub">Day 2 · Awarding Proper</small>
+    <div class="top-bar">
+      <span class="brand" aria-label="Find Me">
+        <svg class="brand-pin" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7Z" fill="#6EC1EA"/><circle cx="12" cy="9" r="2.8" fill="#FFFFFF"/></svg>
+        <span class="brand-word" aria-hidden="true">find me<span class="brand-dot">.</span></span>
       </span>
+      <span class="pill" id="conn" role="status" aria-live="polite"><span class="pill-dot"></span><span id="conn-text">Connecting</span></span>
     </div>
-    <span class="pill" id="conn" role="status" aria-live="polite"><span class="pill-dot"></span><span id="conn-text">Connecting</span></span>
+    <p class="event"><span id="event-name">REBUILD Conference</span> · <span id="event-sub">Day 2 · Awarding Proper</span></p>
   </header>
 
   <main id="main" tabindex="-1">
@@ -73,7 +72,6 @@
 
     <!-- Register -->
     <section id="screen-register" class="screen" hidden aria-labelledby="reg-title">
-      <p class="eyebrow">Find Me · Seat alerts</p>
       <h1 id="reg-title">Stay seated.<br><span class="grad">We'll call you.</span></h1>
       <p class="lede">Register your seat. When it's your turn, this phone will vibrate and flash so you know to proceed.</p>
 
@@ -103,19 +101,29 @@
         </div>
         <p class="error" id="reg-error" role="alert" hidden></p>
         <button class="btn btn-primary" id="reg-btn" type="submit">
-          <span class="btn-label">Register &amp; turn on alerts</span>
+          <span class="btn-label">Register my seat</span>
           <span class="btn-arrow" aria-hidden="true">→</span>
         </button>
-        <p class="fineprint">When asked, tap <b>Allow</b> for notifications. Your name and seat are used only to call you during this ceremony.</p>
+        <p class="fineprint">Your name and seat are used only to call you during this ceremony.</p>
       </form>
+
+      <div class="hint-card" id="reg-hint">
+        <span class="hint-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm7-6v-5a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2Z" fill="currentColor"/></svg></span>
+        <span><b>No need to stand in line.</b> We'll alert this phone when it's your turn.</span>
+      </div>
 
       <!-- Step 2: check the seat on a hall map -->
       <div id="confirm" class="card confirm" hidden role="region" aria-labelledby="c-title">
         <p class="card-kicker">Check your seat</p>
         <div class="hall" id="hall" aria-hidden="true"></div>
-        <h2 class="confirm-seat" id="c-title">Seat <span id="c-seat"></span></h2>
-        <p class="confirm-where" id="c-where"></p>
-        <p class="muted">Is this where you're sitting? Compare with the label on your seat.</p>
+        <div class="seat-line">
+          <span class="seat-tile" id="c-seat"></span>
+          <span class="seat-line-text">
+            <span class="confirm-seat" id="c-title">Is this your seat?</span>
+            <span class="confirm-where" id="c-where"></span>
+          </span>
+        </div>
+        <p class="muted">Compare with the label on your seat.</p>
         <p class="error" id="c-error" role="alert" hidden></p>
         <button class="btn btn-primary" id="confirm-yes" type="button">
           <span class="btn-label">Yes, that's my seat</span>
@@ -140,13 +148,21 @@
 
     <!-- Waiting -->
     <section id="screen-waiting" class="screen" hidden aria-labelledby="w-title">
-      <p class="eyebrow" id="w-title">You're registered</p>
-      <div class="seat-hero">
-        <span class="seat-label">Seat</span>
-        <span class="seat-num" id="w-seat">—</span>
+      <div class="greet">
+        <span class="avatar" id="w-initials" aria-hidden="true"></span>
+        <span class="greet-text"><span id="w-title">You're registered,</span><b class="who" id="w-name"></b></span>
       </div>
-      <p class="who" id="w-name"></p>
-      <p class="lede">Relax and enjoy the ceremony. When it's your turn, this phone will alert you.</p>
+
+      <div class="card seat-card">
+        <div class="seat-hero">
+          <span class="seat-num" id="w-seat">—</span>
+          <span class="seat-hero-text"><b>your seat</b><small id="w-where"></small></span>
+        </div>
+        <div class="seat-split">
+          <span><b>Stay seated</b><small>Enjoy the ceremony</small></span>
+          <span><b>We'll call you</b><small>Phone buzzes &amp; flashes</small></span>
+        </div>
+      </div>
 
       <button type="button" class="arm" id="arm-btn" hidden>
         <span class="arm-pulse" aria-hidden="true"></span>
@@ -166,7 +182,7 @@
         <ol class="steps" id="tip-steps"></ol>
       </details>
 
-      <ul class="checks card" aria-label="Alert readiness">
+      <ul class="checks" aria-label="Alert readiness">
         <li id="chk-notif" class="chk"><span class="dot" aria-hidden="true"></span><span><b>Lock-screen alerts</b><small>Checking…</small></span><button type="button" class="mini" id="notif-btn" hidden>Turn on</button></li>
         <li id="chk-vibe" class="chk"><span class="dot" aria-hidden="true"></span><span><b>Vibration</b><small>Checking…</small></span></li>
         <li id="chk-flash" class="chk ok"><span class="dot" aria-hidden="true"></span><span><b>Screen flash</b><small>Ready</small></span></li>
@@ -175,8 +191,8 @@
         </li>
       </ul>
 
-      <div class="card note">
-        <p class="card-kicker">Please</p>
+      <div class="note">
+        <svg class="note-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#F6C945"/><path d="M12 7v6M12 16.5v.5" stroke="#0E1A24" stroke-width="2.4" stroke-linecap="round"/></svg>
         <ul class="dos">
           <li>Turn <b>off</b> Do Not Disturb / Focus and Silent mode.</li>
           <li>Keep <b>vibration on</b> and your volume up.</li>
@@ -186,18 +202,20 @@
 
       <div class="row">
         <button class="btn btn-ghost" id="test-btn" type="button">Test my alert</button>
-        <button class="link" id="change-btn" type="button">Not your seat? Change</button>
+        <button class="link" id="change-btn" type="button">Not your seat?</button>
       </div>
     </section>
 
     <!-- Waiting for staff (seat claimed) -->
     <section id="screen-pending" class="screen" hidden aria-labelledby="p-title">
       <p class="eyebrow eyebrow-warn">Staff notified</p>
-      <div class="seat-hero">
-        <span class="seat-label">Seat</span>
-        <span class="seat-num seat-num-warn" id="p-seat">—</span>
-      </div>
       <h1 class="h-mid" id="p-title">Please stay seated.</h1>
+      <div class="card seat-card">
+        <div class="seat-hero">
+          <span class="seat-num" id="p-seat">—</span>
+          <span class="seat-hero-text"><b>the seat you claimed</b><small>A staff member will check it</small></span>
+        </div>
+      </div>
       <p class="lede">A staff member will come to check your seat. This screen updates by itself — you don't need to do anything.</p>
       <div class="card waiting-staff">
         <span class="loader loader-sm" aria-hidden="true"></span>
@@ -208,7 +226,7 @@
   </main>
 
   <footer class="foot">
-    <span>Find Me · Seat alerts</span>
+    <span>find me<span class="brand-dot">.</span> · Seat alerts</span>
   </footer>
 
   <!-- Required: turn on notifications (no "Not now") -->
@@ -216,6 +234,7 @@
     <div class="gate-inner">
       <div class="gate-bell" aria-hidden="true">
         <svg viewBox="0 0 24 24"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2Z" fill="currentColor"/></svg>
+        <span class="gate-bell-dot"></span>
       </div>
       <p class="eyebrow" id="g-kicker">Required</p>
       <h2 id="g-title">Turn on notifications</h2>
@@ -233,7 +252,8 @@
   <!-- Full-screen alert -->
   <div id="alert" class="alert" role="alertdialog" aria-modal="true" aria-labelledby="alert-title" aria-describedby="alert-msg" hidden>
     <div class="alert-inner">
-      <p class="alert-eyebrow"><span id="a-tag">Now calling</span> · Seat <span id="a-seat"></span></p>
+      <p class="alert-eyebrow"><span class="alert-dot" aria-hidden="true"></span><span id="a-tag">Now calling</span> · Seat <span id="a-seat"></span></p>
+      <div class="alert-bell" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm7-6v-5a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2Z" fill="currentColor"/></svg></div>
       <h2 id="alert-title">Please proceed now</h2>
       <p id="alert-msg" class="alert-msg"></p>
       <button class="btn btn-alert" id="ack-btn" type="button">On my way</button>

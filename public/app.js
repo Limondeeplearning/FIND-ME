@@ -443,6 +443,7 @@
         if (seatNow !== state.reg.seat) {
           saveReg({ ...state.reg, seat: seatNow });
           $('w-seat').textContent = seatNow;
+          $('w-where').textContent = seatWhere(seatNow);
           toast(`Staff updated your seat to ${seatNow}.`, 5000);
         }
       }
@@ -600,6 +601,7 @@
       const blockOf = new Map();
       blocks.forEach((b, i) => b.forEach((c) => blockOf.set(c, i)));
       state.layout = { seats, cols, rows, blocks, names, blockOf, stage: data.stage };
+      if (state.reg) $('w-where').textContent = seatWhere(state.reg.seat);
     } catch { /* map is optional */ }
   }
 
@@ -723,6 +725,7 @@
   /* ---------------- registration flow ---------------- */
   function showStep(step) {
     $('reg-form').hidden = step !== 'form';
+    $('reg-hint').hidden = step !== 'form';
     $('confirm').hidden = step !== 'confirm';
     $('taken').hidden = step !== 'taken';
     if (step !== 'form') window.scrollTo(0, 0);
@@ -739,10 +742,15 @@
     if (last && !$('name').value) $('name').value = last;
   }
 
+  const initials = (name) => String(name || '').trim().split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '•';
+  const seatWhere = (seat) => describeSeat(seat).replace(/ · Seat [^·]+$/, '');
+
   function enterWaiting() {
     show('waiting');
     $('w-seat').textContent = state.reg.seat;
     $('w-name').textContent = state.reg.name;
+    $('w-initials').textContent = initials(state.reg.name);
+    $('w-where').textContent = seatWhere(state.reg.seat);
     updateChecks();
     requestWake();
     poll();

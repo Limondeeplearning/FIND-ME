@@ -121,6 +121,9 @@ After pasting a new `Code.gs`: **Deploy → Manage deployments → ✏ Edit → 
 - [ ] Usher announcement: *"Scan the QR, register your seat, tap Allow. iPhone: Share → Add to Home Screen first. Turn off Silent / Do Not Disturb."*
 - [ ] Assign one staff member to run the sheet on a laptop
 
+## Look and branding
+White / light blue / gold (`#F6C945`) theme, **Space Grotesk** headings and **Montserrat** text (loaded from Google Fonts; the site's security headers allow `fonts.googleapis.com` and `fonts.gstatic.com`). Colours live at the top of `public/styles.css`. The logo is a temporary **"find me."** wordmark with a map pin in `public/index.html` and the app icons in `public/icons/`.
+
 ## Files
 ```
 api/            Vercel serverless functions
