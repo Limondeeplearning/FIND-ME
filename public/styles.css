@@ -27,6 +27,7 @@
   --red: #c2413a;
   --red-tint: #fdecec;
   --red-ink: #9e2a24;
+  --dap-gold: #cdae2c;
   --shadow: 0 18px 40px rgba(30, 95, 134, 0.10);
   --shadow-sm: 0 10px 26px rgba(30, 95, 134, 0.08);
   --radius: 24px;
@@ -136,6 +137,7 @@ input[type="text"]:focus, input[type="tel"]:focus { outline: none; border-color:
 .btn-primary { width: 100%; background: var(--blue); color: var(--ink); }
 .btn-primary:hover { background: #5cb6e3; }
 .btn-arrow { font-size: 18px; line-height: 1; }
+.btn-label {color: var(--dap-gold);}
 .btn-ghost { background: var(--white); color: var(--ink); border: 1.5px solid var(--ink); font-weight: 600; min-height: 50px; }
 .btn-ghost-dark { background: transparent; color: var(--ink); border: 1.5px solid var(--ink); min-height: 50px; }
 .btn.wide { width: 100%; margin-top: 10px; }
